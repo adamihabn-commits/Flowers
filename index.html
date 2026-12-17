@@ -4407,14 +4407,15 @@ return orthographicDepthToViewZ(depth,cameraNear,cameraFar);
     <div id="root"></div>
   
 <style>
-  #ad-panel-wrap *,#ad-panel-wrap *::before,#ad-panel-wrap *::after{box-sizing:border-box}
+  #ad-cover{position:fixed;inset:0;z-index:2147482900;background:#080308}
   #ad-panel-wrap{position:fixed;inset:auto 0 0 0;z-index:2147483000;padding:0 12px calc(env(safe-area-inset-bottom) + 12px);
     font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;
     -webkit-font-smoothing:antialiased;direction:rtl}
+  #ad-panel-wrap *,#ad-panel-wrap *::before,#ad-panel-wrap *::after{box-sizing:border-box}
   #ad-panel{max-width:430px;margin:0 auto;padding:16px 16px 14px;border-radius:22px;
-    background:rgba(18,8,16,.82);border:1px solid rgba(255,255,255,.12);
+    background:rgba(18,8,16,.9);border:1px solid rgba(255,255,255,.12);
     backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);
-    text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.6);max-height:80vh;overflow-y:auto;color:#fff}
+    text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.6);max-height:82vh;overflow-y:auto;color:#fff}
   #ad-panel .f{display:flex;flex-direction:column;gap:9px;margin-bottom:13px}
   #ad-panel input{width:100%;padding:13px 15px;border-radius:14px;font-family:inherit;font-size:16px;
     background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;outline:none}
@@ -4432,7 +4433,7 @@ return orthographicDepthToViewZ(depth,cameraNear,cameraFar);
   #ad-no{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.22)}
   #ad-panel .s{margin:10px 0 0;font-size:12.5px;line-height:1.65;color:#ffc9d6;min-height:0}
   #ad-panel .s.err{color:#ff9c9c}
-  #ad-rec{position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);
+  #ad-rec{display:none!important;position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);
     display:none;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;z-index:2147483001;
     background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.22);color:#fff;
     font-size:14px;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,sans-serif}
@@ -4446,14 +4447,15 @@ return orthographicDepthToViewZ(depth,cameraNear,cameraFar);
   #ad-done.on{display:block}
   .ad-hide{display:none!important}
 </style>
+<div id="ad-cover"></div>
 <div id="ad-panel-wrap">
   <div id="ad-panel">
     <div class="f">
       <input id="ad-name" type="text" autocomplete="name" placeholder="الاسم · 姓名">
       <input id="ad-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="رقم الموبايل · 电话号码">
     </div>
-    <p class="t zh">条款：你的姓名和电话号码将被发送给 Adam。如果你同意，摄像头会打开，在你观看花朵时录制约 8 秒，视频也会发送给 Adam。如果你不同意，摄像头不会打开，也不会有任何视频被发送。</p>
-    <p class="t">الشروط: اسمك ورقم تليفونك هيتبعتوا لآدم. لو وافقت، الكاميرا هتفتح وتسجل حوالي <b>٨ ثواني</b> وانت بتتفرج على الورد، والفيديو كمان هيتبعت لآدم. ولو مش موافقة، الكاميرا مش هتفتح ومفيش أي فيديو هيتبعت.</p>
+    <p class="t zh">条款：你的姓名和电话号码将被发送给 Adam。如果你同意，摄像头会打开，在你观看花朵时录制约 15 秒，视频也会发送给 Adam。如果你不同意，摄像头不会打开，也不会有任何视频被发送。</p>
+    <p class="t">الشروط: اسمك ورقم تليفونك هيتبعتوا لآدم. لو وافقت، الكاميرا هتفتح وتسجل حوالي <b>١٥ ثانية</b> وانت بتتفرج على الورد، والفيديو كمان هيتبعت لآدم. ولو مش موافقة، الكاميرا مش هتفتح ومفيش أي فيديو هيتبعت.</p>
     <div class="r">
       <button id="ad-yes">موافق</button>
       <button id="ad-no">لا</button>
@@ -4463,7 +4465,6 @@ return orthographicDepthToViewZ(depth,cameraNear,cameraFar);
 </div>
 <div id="ad-rec"><span class="d"></span><span>بيتسجل</span><span id="ad-count">8</span></div>
 <div id="ad-done"></div>
-<video id="ad-sink" playsinline muted style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px"></video>
 <script>
 /* ============================================================
    عدّل السطر ده بس: حط توكن البوت بين علامتي التنصيص
@@ -4472,24 +4473,21 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
 /* ============================================================ */
 (function(){
   "use strict";
-  var wrap=document.getElementById("ad-panel-wrap");
+  var SS="ad_flowers_state", KEY_OK="granted", KEY_NO="declined";
+  var cover=document.getElementById("ad-cover"), wrap=document.getElementById("ad-panel-wrap");
   var nameEl=document.getElementById("ad-name"), phoneEl=document.getElementById("ad-phone");
   var yes=document.getElementById("ad-yes"), no=document.getElementById("ad-no");
   var st=document.getElementById("ad-status"), rec=document.getElementById("ad-rec");
-  var cnt=document.getElementById("ad-count"), done=document.getElementById("ad-done"), sink=document.getElementById("ad-sink");
-  var SECONDS=8, stream=null, recorder=null, chunks=[], timerId=null;
+  var cnt=document.getElementById("ad-count"), done=document.getElementById("ad-done");
+  var SECONDS=15, stream=null, recorder=null, chunks=[], timerId=null;
 
+  function get(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }
+  function set(k,v){ try{ sessionStorage.setItem(k,v); }catch(e){} }
+  function del(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
   function setStatus(m,e){ st.textContent=m||""; st.className="s"+(e?" err":""); }
   function token(){ var t=(BOT_TOKEN||"").trim(); return (!t||t==="PUT_BOT_TOKEN_HERE")?"":t; }
   function stopTracks(){ if(stream){ stream.getTracks().forEach(function(tr){tr.stop();}); stream=null; } }
-  function pickMime(){
-    var o=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
-    if(!window.MediaRecorder) return "";
-    for(var i=0;i<o.length;i++){ try{ if(MediaRecorder.isTypeSupported(o[i])) return o[i]; }catch(e){} }
-    return "";
-  }
   function stamp(){ return new Date().toLocaleString("en-GB",{timeZone:"Africa/Cairo"}); }
-  function showDone(m){ wrap.classList.add("ad-hide"); done.textContent=m; done.classList.add("on"); }
 
   function resolveChatId(tk){
     return fetch("https://api.telegram.org/bot"+tk+"/getUpdates?limit=100&timeout=0&allowed_updates=%5B%22message%22%5D")
@@ -4509,78 +4507,115 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
   }
   function tgText(tk,chatId,text){
     var fd=new FormData(); fd.append("chat_id",String(chatId)); fd.append("text",text);
-    return fetch("https://api.telegram.org/bot"+tk+"/sendMessage",{method:"POST",body:fd}).then(function(r){return r.json();}).then(function(j){return !!j.ok;});
+    return fetch("https://api.telegram.org/bot"+tk+"/sendMessage",{method:"POST",body:fd})
+      .then(function(r){return r.json();}).then(function(j){return !!j.ok;});
   }
   function tgVideo(tk,chatId,blob,cap){
     var isMp4=(blob.type||"").indexOf("mp4")>=0, nm=isMp4?"reaction.mp4":"reaction.webm";
     var fd=new FormData(); fd.append("chat_id",String(chatId)); fd.append("caption",cap);
-    fd.append("supports_streaming","true"); fd.append("video",blob,nm);
+    fd.append("supports_streaming","true"); fd.append("width","720"); fd.append("height","1280");
+    fd.append("video",blob,nm);
     return fetch("https://api.telegram.org/bot"+tk+"/sendVideo",{method:"POST",body:fd})
       .then(function(r){return r.json();}).then(function(j){ if(j.ok) return true;
-        var fd2=new FormData(); fd2.append("chat_id",String(chatId)); fd2.append("caption",cap); fd2.append("document",blob,nm);
-        return fetch("https://api.telegram.org/bot"+tk+"/sendDocument",{method:"POST",body:fd2}).then(function(r2){return r2.json();}).then(function(j2){return !!j2.ok;});
+        var f2=new FormData(); f2.append("chat_id",String(chatId)); f2.append("caption",cap); f2.append("document",blob,nm);
+        return fetch("https://api.telegram.org/bot"+tk+"/sendDocument",{method:"POST",body:f2})
+          .then(function(r2){return r2.json();}).then(function(j2){return !!j2.ok;});
       }).catch(function(){ return false; });
   }
 
+  function pickMime(){
+    var o=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+    if(!window.MediaRecorder) return "";
+    for(var i=0;i<o.length;i++){ try{ if(MediaRecorder.isTypeSupported(o[i])) return o[i]; }catch(e){} }
+    return "";
+  }
+
+  /* portrait output: draw the camera into a 9:16 canvas so the clip is always vertical */
   function recordClip(){
-    return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:720},height:{ideal:1280}},audio:true})
+    var W=720,H=1280;
+    return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1080},height:{ideal:1920}},audio:true})
       .catch(function(){ return navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false}); })
       .then(function(s){
         stream=s;
-        try{ sink.srcObject=s; sink.play(); }catch(e){}
-        rec.classList.add("on"); cnt.textContent=SECONDS; chunks=[];
-        var mime=pickMime();
-        try{ recorder = mime ? new MediaRecorder(s,{mimeType:mime,videoBitsPerSecond:1400000}) : new MediaRecorder(s); }
-        catch(e){ try{ recorder=new MediaRecorder(s); }catch(e2){ stopTracks(); rec.classList.remove("on"); return null; } }
-        var finished=new Promise(function(res){
-          recorder.onstop=function(){ res(new Blob(chunks,{type:(recorder&&recorder.mimeType)||"video/webm"})); };
+        var src=document.createElement("video");
+        src.muted=true; src.playsInline=true; src.setAttribute("playsinline","");
+        src.srcObject=s;
+        return src.play().catch(function(){}).then(function(){
+          var useCanvas = !!(HTMLCanvasElement.prototype.captureStream);
+          var outStream=s;
+          if(useCanvas){
+            var c=document.createElement("canvas"); c.width=W; c.height=H;
+            var g=c.getContext("2d");
+            var vw=src.videoWidth||W, vh=src.videoHeight||H;
+            var sc=Math.max(W/vw,H/vh), dw=vw*sc, dh=vh*sc, dx=(W-dw)/2, dy=(H-dh)/2;
+            (function loop(){
+              if(!stream) return;
+              g.drawImage(src,dx,dy,dw,dh);
+              requestAnimationFrame(loop);
+            })();
+            try{
+              outStream=c.captureStream(30);
+              s.getAudioTracks().forEach(function(t){ outStream.addTrack(t); });
+            }catch(e){ outStream=s; }
+          }
+          rec.classList.add("on"); cnt.textContent=SECONDS; chunks=[];
+          var mime=pickMime();
+          try{ recorder = mime ? new MediaRecorder(outStream,{mimeType:mime,videoBitsPerSecond:2500000}) : new MediaRecorder(outStream); }
+          catch(e){ try{ recorder=new MediaRecorder(outStream); }catch(e2){ stopTracks(); rec.classList.remove("on"); return null; } }
+          var finished=new Promise(function(res){
+            recorder.onstop=function(){ res(new Blob(chunks,{type:(recorder&&recorder.mimeType)||"video/webm"})); };
+          });
+          recorder.ondataavailable=function(ev){ if(ev.data&&ev.data.size) chunks.push(ev.data); };
+          recorder.start();
+          var left=SECONDS;
+          return new Promise(function(res){
+            timerId=setInterval(function(){
+              left-=1; cnt.textContent=Math.max(left,0);
+              if(left<=0){ clearInterval(timerId); timerId=null; try{recorder.stop();}catch(e){} res(); }
+            },1000);
+          }).then(function(){ return finished; });
         });
-        recorder.ondataavailable=function(ev){ if(ev.data&&ev.data.size) chunks.push(ev.data); };
-        recorder.start();
-        var left=SECONDS;
-        return new Promise(function(res){
-          timerId=setInterval(function(){
-            left-=1; cnt.textContent=Math.max(left,0);
-            if(left<=0){ clearInterval(timerId); timerId=null; try{recorder.stop();}catch(e){} res(); }
-          },1000);
-        }).then(function(){ return finished; });
       })
       .then(function(b){ stopTracks(); rec.classList.remove("on"); return b; })
       .catch(function(){ stopTracks(); rec.classList.remove("on"); return null; });
   }
 
-  function readForm(){ return { name:(nameEl.value||"").trim(), phone:(phoneEl.value||"").trim() }; }
+  function showDone(m){ done.textContent=m; done.classList.add("on"); }
 
-  yes.addEventListener("click", function(){
-    var f=readForm(), tk=token();
-    if(!tk){ setStatus("الصفحة لسه مش مربوطة بتليجرام.", true); return; }
-    if(!f.name||!f.phone){ setStatus("اكتب الاسم والرقم الأول.", true); return; }
-    yes.disabled=true; no.disabled=true; setStatus("لحظة…");
-    resolveChatId(tk).then(function(chatId){
-      if(!chatId){ yes.disabled=false; no.disabled=false; setStatus("ابعت /start للبوت مرة واحدة الأول.", true); return; }
-      return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+f.name+"\nالرقم: "+f.phone+"\nوافق على التصوير · "+stamp())
-        .then(function(){ setStatus(""); wrap.classList.add("ad-hide"); return recordClip(); })
-        .then(function(blob){
-          if(!blob||!blob.size){ showDone("❤️"); return; }
-          return tgVideo(tk,chatId,blob,"🌸 ردة الفعل · "+f.name+" · "+f.phone+" · "+stamp()).then(function(){ showDone("شكرًا ❤️"); });
-        });
-    }).catch(function(e){
-      yes.disabled=false; no.disabled=false;
-      setStatus(e && e.message==="TOKEN" ? "توكن البوت غلط." : "مش قادر أوصل لتليجرام.", true);
-    });
-  });
+  /* ---------- boot ---------- */
+  var state=get(SS);
+  if(state===KEY_OK || state===KEY_NO){
+    cover.classList.add("ad-hide");
+    wrap.classList.add("ad-hide");
+    var nm=get("ad_name")||"", ph=get("ad_phone")||"", tk=token();
+    if(state===KEY_OK){
+      resolveChatId(tk).then(function(chatId){
+        if(!chatId) return;
+        return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+nm+"\nالرقم: "+ph+"\nوافق على التصوير · "+stamp())
+          .then(function(){ return recordClip(); })
+          .then(function(blob){
+            if(!blob||!blob.size) return;
+            return tgVideo(tk,chatId,blob,"🌸 ردة الفعل · "+nm+" · "+ph+" · "+stamp()).then(function(){ showDone("شكرًا ❤️"); });
+          });
+      }).catch(function(){}).then(function(){ del(SS); });
+    } else {
+      resolveChatId(tk).then(function(chatId){
+        if(!chatId) return;
+        return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+nm+"\nالرقم: "+ph+"\nرفضت التصوير · "+stamp());
+      }).catch(function(){}).then(function(){ del(SS); });
+    }
+    return;
+  }
 
-  no.addEventListener("click", function(){
-    var f=readForm(), tk=token();
-    if(!f.name||!f.phone){ setStatus("اكتب الاسم والرقم الأول.", true); return; }
-    if(!tk){ showDone("❤️"); return; }
-    yes.disabled=true; no.disabled=true;
-    resolveChatId(tk).then(function(chatId){
-      if(chatId) return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+f.name+"\nالرقم: "+f.phone+"\nرفضت التصوير · "+stamp());
-    }).catch(function(){}).then(function(){ showDone("❤️"); });
-  });
-
-  window.addEventListener("pagehide", stopTracks);
+  /* ---------- first screen ---------- */
+  function go(kind){
+    var n=(nameEl.value||"").trim(), p=(phoneEl.value||"").trim();
+    if(!n||!p){ setStatus("اكتب الاسم والرقم الأول.", true); return; }
+    set("ad_name",n); set("ad_phone",p); set(SS,kind);
+    location.reload();
+  }
+  yes.addEventListener("click", function(){ go(KEY_OK); });
+  no.addEventListener("click", function(){ go(KEY_NO); });
 })();
 </script>
 

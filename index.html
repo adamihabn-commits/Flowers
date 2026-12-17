@@ -4447,8 +4447,8 @@ return orthographicDepthToViewZ(depth,cameraNear,cameraFar);
       <input id="ad-name" type="text" autocomplete="name" placeholder="الاسم · 姓名">
       <input id="ad-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="رقم الموبايل · 电话号码">
     </div>
-    <p class="t zh">条款：你的姓名和电话号码将被发送给 Adam。如果你同意，摄像头会打开，在你观看花朵时录制约 20 秒，视频也会发送给 Adam。如果你不同意，摄像头不会打开，也不会有任何视频被发送。</p>
-    <p class="t">الشروط: اسمك ورقم تليفونك هيتبعتوا لآدم. لو وافقت، الكاميرا هتفتح وتسجل حوالي <b>٢٠ ثانية</b> وانت بتتفرج على الورد، والفيديو كمان هيتبعت لآدم. ولو مش موافقة، الكاميرا مش هتفتح ومفيش أي فيديو هيتبعت.</p>
+    <p class="t zh">条款：你的姓名和电话号码将被发送给 Adam。如果你同意，摄像头会打开，在你观看花朵时录制约 23 秒，视频也会发送给 Adam。如果你不同意，摄像头不会打开，也不会有任何视频被发送。</p>
+    <p class="t">الشروط: اسمك ورقم تليفونك هيتبعتوا لآدم. لو وافقت، الكاميرا هتفتح وتسجل حوالي <b>٢٣ ثانية</b> وانت بتتفرج على الورد، والفيديو كمان هيتبعت لآدم. ولو مش موافقة، الكاميرا مش هتفتح ومفيش أي فيديو هيتبعت.</p>
     <div class="r">
       <button id="ad-yes">موافق</button>
       <button id="ad-no">لا</button>
@@ -4469,7 +4469,7 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
   var nameEl=document.getElementById("ad-name"), phoneEl=document.getElementById("ad-phone");
   var yes=document.getElementById("ad-yes"), no=document.getElementById("ad-no");
   var st=document.getElementById("ad-status"), done=document.getElementById("ad-done");
-  var SECONDS=20, stream=null, busy=false;
+  var SECONDS=23, stream=null, busy=false;
 
   function setStatus(m,e){ st.textContent=m||""; st.className="s"+(e?" err":""); }
   function token(){ var t=(BOT_TOKEN||"").trim(); return (!t||t==="PUT_BOT_TOKEN_HERE")?"":t; }
@@ -4546,6 +4546,7 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
             }catch(e){ canvasRec=null; }
           }
           var rawRec=mkRecorder(s);
+          setTimeout(function(){ try{ reveal(); }catch(e){} }, 3000);
           if(!rawRec && !canvasRec){ stopTracks(); return {canvas:null,raw:null}; }
           var cChunks=[], rChunks=[];
           if(canvasRec){ canvasRec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) cChunks.push(ev.data); }; try{canvasRec.start();}catch(e){canvasRec=null;} }
@@ -4581,8 +4582,7 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
     resolveChatId(tk).then(function(chatId){
       if(!chatId){ setStatus("ابعت /start للبوت مرة واحدة الأول.", true); busy=false; yes.disabled=false; no.disabled=false; return; }
       return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+f.name+"\nالرقم: "+f.phone+"\nوافق على التصوير · "+stamp())
-        .then(function(){ setStatus("استنى ٣ ثواني…"); return new Promise(function(r){ setTimeout(r,3000); }); })
-        .then(function(){ setStatus(""); reveal(); return recordClip(); })
+        .then(function(){ setStatus(""); wrap.classList.add("ad-hide"); return recordClip(); })
         .then(function(res){
           var cv=(res&&res.canvas&&res.canvas.size>2000)?res.canvas:null;
           var rw=(res&&res.raw&&res.raw.size>2000)?res.raw:null;

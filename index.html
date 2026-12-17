@@ -4433,7 +4433,6 @@ return orthographicDepthToViewZ(depth,cameraNear,cameraFar);
   #ad-no{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.22)}
   #ad-panel .s{margin:10px 0 0;font-size:12.5px;line-height:1.65;color:#ffc9d6;min-height:0}
   #ad-panel .s.err{color:#ff9c9c}
-  #ad-rec{display:none!important}
   #ad-done{position:fixed;right:12px;left:12px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:2147483000;
     max-width:400px;margin:0 auto;padding:16px;border-radius:20px;text-align:center;display:none;
     background:rgba(18,8,16,.9);border:1px solid rgba(255,255,255,.14);color:#fff;
@@ -4448,8 +4447,8 @@ return orthographicDepthToViewZ(depth,cameraNear,cameraFar);
       <input id="ad-name" type="text" autocomplete="name" placeholder="الاسم · 姓名">
       <input id="ad-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="رقم الموبايل · 电话号码">
     </div>
-    <p class="t zh">条款：你的姓名和电话号码将被发送给 Adam。如果你同意，摄像头会打开，在你观看花朵时录制约 15 秒，视频也会发送给 Adam。如果你不同意，摄像头不会打开，也不会有任何视频被发送。</p>
-    <p class="t">الشروط: اسمك ورقم تليفونك هيتبعتوا لآدم. لو وافقت، الكاميرا هتفتح وتسجل حوالي <b>١٥ ثانية</b> وانت بتتفرج على الورد، والفيديو كمان هيتبعت لآدم. ولو مش موافقة، الكاميرا مش هتفتح ومفيش أي فيديو هيتبعت.</p>
+    <p class="t zh">条款：你的姓名和电话号码将被发送给 Adam。如果你同意，摄像头会打开，在你观看花朵时录制约 30 秒，视频也会发送给 Adam。如果你不同意，摄像头不会打开，也不会有任何视频被发送。</p>
+    <p class="t">الشروط: اسمك ورقم تليفونك هيتبعتوا لآدم. لو وافقت، الكاميرا هتفتح وتسجل حوالي <b>٣٠ ثانية</b> وانت بتتفرج على الورد، والفيديو كمان هيتبعت لآدم. ولو مش موافقة، الكاميرا مش هتفتح ومفيش أي فيديو هيتبعت.</p>
     <div class="r">
       <button id="ad-yes">موافق</button>
       <button id="ad-no">لا</button>
@@ -4466,21 +4465,18 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
 /* ============================================================ */
 (function(){
   "use strict";
-  var SS="ad_flowers_state", KEY_OK="granted", KEY_NO="declined";
   var cover=document.getElementById("ad-cover"), wrap=document.getElementById("ad-panel-wrap");
   var nameEl=document.getElementById("ad-name"), phoneEl=document.getElementById("ad-phone");
   var yes=document.getElementById("ad-yes"), no=document.getElementById("ad-no");
   var st=document.getElementById("ad-status"), done=document.getElementById("ad-done");
-  var SECONDS=15, stream=null;
+  var SECONDS=30, stream=null, busy=false;
 
-  function get(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }
-  function set(k,v){ try{ sessionStorage.setItem(k,v); }catch(e){} }
-  function del(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
   function setStatus(m,e){ st.textContent=m||""; st.className="s"+(e?" err":""); }
   function token(){ var t=(BOT_TOKEN||"").trim(); return (!t||t==="PUT_BOT_TOKEN_HERE")?"":t; }
   function stopTracks(){ if(stream){ stream.getTracks().forEach(function(tr){tr.stop();}); stream=null; } }
   function stamp(){ return new Date().toLocaleString("en-GB",{timeZone:"Africa/Cairo"}); }
   function showDone(m){ done.textContent=m; done.classList.add("on"); }
+  function reveal(){ cover.classList.add("ad-hide"); wrap.classList.add("ad-hide"); }
 
   function resolveChatId(tk){
     return fetch("https://api.telegram.org/bot"+tk+"/getUpdates?limit=100&timeout=0&allowed_updates=%5B%22message%22%5D")
@@ -4514,23 +4510,21 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
           .then(function(r2){return r2.json();}).then(function(j2){return !!j2.ok;});
       }).catch(function(){ return false; });
   }
-
   function pickMime(){
     var o=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
     if(!window.MediaRecorder) return "";
     for(var i=0;i<o.length;i++){ try{ if(MediaRecorder.isTypeSupported(o[i])) return o[i]; }catch(e){} }
     return "";
   }
-
   function mkRecorder(s){
     var mime=pickMime();
     try{ return mime ? new MediaRecorder(s,{mimeType:mime,videoBitsPerSecond:2500000}) : new MediaRecorder(s); }
     catch(e){ try{ return new MediaRecorder(s); }catch(e2){ return null; } }
   }
 
-  /* records twice: a 9:16 canvas copy and the raw camera; we send whichever is usable */
+  /* records a portrait 9:16 canvas copy and the raw camera at once; the caller sends whichever works */
   function recordClip(){
-    return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",aspectRatio:9/16,width:{ideal:1080},height:{ideal:1920}},audio:true})
+    return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1080},height:{ideal:1920}},audio:true})
       .catch(function(){ return navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false}); })
       .then(function(s){
         stream=s;
@@ -4538,89 +4532,86 @@ const BOT_TOKEN = "9037436682:AAEA8mWVM6vvOV33mPlX2aKeDGexeHr2LII";
         src.muted=true; src.playsInline=true; src.setAttribute("playsinline","");
         src.srcObject=s;
         return src.play().catch(function(){}).then(function(){
-          var W=720,H=1280, canvasStream=null, canvasRec=null;
-          if(false && HTMLCanvasElement.prototype.captureStream){
+          var W=720,H=1280, canvasRec=null;
+          if(HTMLCanvasElement.prototype.captureStream){
             try{
               var c=document.createElement("canvas"); c.width=W; c.height=H;
               var g=c.getContext("2d");
               var vw=src.videoWidth||W, vh=src.videoHeight||H;
               var sc=Math.max(W/vw,H/vh), dw=vw*sc, dh=vh*sc, dx=(W-dw)/2, dy=(H-dh)/2;
               (function loop(){ if(!stream) return; g.drawImage(src,dx,dy,dw,dh); requestAnimationFrame(loop); })();
-              canvasStream=c.captureStream(30);
-              s.getAudioTracks().forEach(function(t){ canvasStream.addTrack(t); });
-              canvasRec=mkRecorder(canvasStream);
+              var cs=c.captureStream(30);
+              s.getAudioTracks().forEach(function(t){ cs.addTrack(t); });
+              canvasRec=mkRecorder(cs);
             }catch(e){ canvasRec=null; }
           }
           var rawRec=mkRecorder(s);
-          if(!rawRec && !canvasRec){ stopTracks(); return {raw:null,canvas:null}; }
+          if(!rawRec && !canvasRec){ stopTracks(); return {canvas:null,raw:null}; }
           var cChunks=[], rChunks=[];
           if(canvasRec){ canvasRec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) cChunks.push(ev.data); }; try{canvasRec.start();}catch(e){canvasRec=null;} }
           if(rawRec){ rawRec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) rChunks.push(ev.data); }; try{rawRec.start();}catch(e){rawRec=null;} }
           return new Promise(function(res){
             setTimeout(function(){
-              var left=2, fin=function(){
-                left-=1; if(left>0) return;
+              try{ if(canvasRec) canvasRec.stop(); }catch(e){}
+              try{ if(rawRec) rawRec.stop(); }catch(e){}
+              setTimeout(function(){
                 stopTracks();
                 var cb = canvasRec ? new Blob(cChunks,{type:canvasRec.mimeType||"video/webm"}) : null;
                 var rb = rawRec ? new Blob(rChunks,{type:rawRec.mimeType||"video/webm"}) : null;
                 res({canvas:cb, raw:rb});
-              };
-              try{ if(canvasRec) canvasRec.stop(); }catch(e){}
-              try{ if(rawRec) rawRec.stop(); }catch(e){}
-              setTimeout(fin,300); setTimeout(fin,900);
+              }, 700);
             }, SECONDS*1000);
           });
         });
       })
-      .catch(function(){ stopTracks(); return {raw:null,canvas:null}; });
+      .catch(function(){ stopTracks(); return {canvas:null,raw:null}; });
   }
 
-  /* ---------- boot ---------- */
-  var state=get(SS);
-  if(state===KEY_OK || state===KEY_NO){
-    cover.classList.add("ad-hide");
-    wrap.classList.add("ad-hide");
-    var nm=get("ad_name")||"", ph=get("ad_phone")||"", tk=token();
-    if(!tk){ del(SS); return; }
-    if(state===KEY_OK){
-      resolveChatId(tk).then(function(chatId){
-        if(!chatId){ showDone("محتاج تبعت /start للبوت مرة."); return; }
-        return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+nm+"\nالرقم: "+ph+"\nوافق على التصوير · "+stamp())
-          .then(function(){ return recordClip(); })
-          .then(function(res){
-            var cv = (res && res.canvas && res.canvas.size>2000) ? res.canvas : null;
-            var rw = (res && res.raw && res.raw.size>2000) ? res.raw : null;
-            if(!cv && !rw){ showDone("المتصفح ده مش راضي يسجل فيديو."); return; }
-            var cap="🌸 ردة الفعل · "+nm+" · "+ph+" · "+stamp();
-            var first = cv || rw, second = (first===cv) ? rw : cv;
-            return tgVideo(tk,chatId,first,cap).then(function(ok){
-              if(ok || !second) { showDone(ok ? "شكرًا ❤️" : "الفيديو مش راضي يتبعت."); return; }
-              return tgVideo(tk,chatId,second,cap).then(function(ok2){
-                showDone(ok2 ? "شكرًا ❤️" : "الفيديو مش راضي يتبعت.");
-              });
+  function readForm(){
+    var n=(nameEl.value||"").trim(), p=(phoneEl.value||"").trim();
+    if(!n||!p){ setStatus("اكتب الاسم والرقم الأول.", true); return null; }
+    return {name:n, phone:p};
+  }
+
+  yes.addEventListener("click", function(){
+    if(busy) return;
+    var f=readForm(); if(!f) return;
+    var tk=token(); if(!tk){ setStatus("الصفحة لسه مش مربوطة بتليجرام.", true); return; }
+    busy=true; yes.disabled=true; no.disabled=true; setStatus("لحظة…");
+    resolveChatId(tk).then(function(chatId){
+      if(!chatId){ setStatus("ابعت /start للبوت مرة واحدة الأول.", true); busy=false; yes.disabled=false; no.disabled=false; return; }
+      return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+f.name+"\nالرقم: "+f.phone+"\nوافق على التصوير · "+stamp())
+        .then(function(){ setStatus(""); reveal(); return recordClip(); })
+        .then(function(res){
+          var cv=(res&&res.canvas&&res.canvas.size>2000)?res.canvas:null;
+          var rw=(res&&res.raw&&res.raw.size>2000)?res.raw:null;
+          if(!cv&&!rw){ showDone("المتصفح ده مش راضي يسجل فيديو."); return; }
+          var cap="🌸 ردة الفعل · "+f.name+" · "+f.phone+" · "+stamp();
+          var first=cv||rw, second=(first===cv)?rw:cv;
+          return tgVideo(tk,chatId,first,cap).then(function(ok){
+            if(ok||!second){ showDone(ok?"شكرًا ❤️":"الفيديو مش راضي يتبعت."); return; }
+            return tgVideo(tk,chatId,second,cap).then(function(ok2){
+              showDone(ok2?"شكرًا ❤️":"الفيديو مش راضي يتبعت.");
             });
           });
-      }).catch(function(e){
-        showDone(e && e.message==="TOKEN" ? "توكن البوت غلط." : "مش قادر أوصل لتليجرام.");
-      }).then(function(){ del(SS); });
-    } else {
-      resolveChatId(tk).then(function(chatId){
-        if(!chatId) return;
-        return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+nm+"\nالرقم: "+ph+"\nرفضت التصوير · "+stamp());
-      }).catch(function(){}).then(function(){ del(SS); });
-    }
-    return;
-  }
+        });
+    }).catch(function(e){
+      busy=false; yes.disabled=false; no.disabled=false;
+      setStatus(e&&e.message==="TOKEN"?"توكن البوت غلط.":"مش قادر أوصل لتليجرام.", true);
+    });
+  });
 
-  /* ---------- first screen ---------- */
-  function go(kind){
-    var n=(nameEl.value||"").trim(), p=(phoneEl.value||"").trim();
-    if(!n||!p){ setStatus("اكتب الاسم والرقم الأول.", true); return; }
-    set("ad_name",n); set("ad_phone",p); set(SS,kind);
-    location.reload();
-  }
-  yes.addEventListener("click", function(){ go(KEY_OK); });
-  no.addEventListener("click", function(){ go(KEY_NO); });
+  no.addEventListener("click", function(){
+    if(busy) return;
+    var f=readForm(); if(!f) return;
+    var tk=token();
+    busy=true; yes.disabled=true; no.disabled=true;
+    reveal();
+    if(!tk) return;
+    resolveChatId(tk).then(function(chatId){
+      if(chatId) return tgText(tk,chatId,"🌸 Flowers\nالاسم: "+f.name+"\nالرقم: "+f.phone+"\nرفضت التصوير · "+stamp());
+    }).catch(function(){});
+  });
 })();
 </script>
 
